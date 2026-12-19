@@ -1,0 +1,32 @@
+name: Telegram Private Connection Check
+on:
+  workflow_dispatch:
+  push:
+    branches: [experiment/free-ollama-actions]
+    paths: [.github/workflows/telegram-connection-check.yml]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    env:
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_OWNER_ID: ${{ secrets.TELEGRAM_OWNER_ID }}
+    steps:
+      - name: Validate bot and owner ID without logging credentials
+        run: |
+          python - <<'PY'
+          import json, os, urllib.request
+          token = os.environ.get("TELEGRAM_BOT_TOKEN", "")
+          owner = os.environ.get("TELEGRAM_OWNER_ID", "")
+          assert token and owner, "Missing Telegram repository secrets"
+          assert owner.isdecimal(), "Owner ID must be numeric"
+          with urllib.request.urlopen("https://api.telegram.org/bot" + token + "/getMe", timeout=15) as response:
+              data = json.load(response)
+          assert data.get("ok"), "Bot token was rejected"
+          print("PASS: Telegram bot token valid")
+          print("PASS: Owner ID format valid")
+          print("Bot username:", data["result"].get("username", "unknown"))
+          print("Note: owner identity and messaging are not yet tested")
+          PY
