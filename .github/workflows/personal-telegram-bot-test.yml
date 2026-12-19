@@ -1,0 +1,40 @@
+name: Personal Telegram Bot TEST
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  telegram:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    env:
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_OWNER_ID: ${{ secrets.TELEGRAM_OWNER_ID }}
+      OLLAMA_MODEL: qwen2.5:0.5b
+    steps:
+      - uses: actions/checkout@v4
+      - name: Require secrets
+        run: |
+          test -n "$TELEGRAM_BOT_TOKEN"
+          test -n "$TELEGRAM_OWNER_ID"
+      - name: Install Ollama
+        run: |
+          curl -fsSL https://ollama.com/install.sh -o /tmp/install.sh
+          sh /tmp/install.sh
+          ollama serve > /tmp/ollama.log 2>&1 &
+      - name: Wait for server
+        run: |
+          for i in $(seq 1 40); do
+            curl -fsS http://127.0.0.1:11434/api/tags > /dev/null && exit 0
+            sleep 2
+          done
+          exit 1
+      - name: Pull model
+        run: ollama pull qwen2.5:0.5b
+      - name: Process owner messages
+        run: python scripts/personal_telegram_bot.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: telegram-last-offset
+          path: telegram-offset.txt
+          retention-days: 1
