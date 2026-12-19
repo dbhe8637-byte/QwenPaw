@@ -1,0 +1,43 @@
+name: MASTER AI Free Task TEST
+on:
+  workflow_dispatch:
+    inputs:
+      task:
+        description: "Choose an allowed read-only task"
+        required: true
+        default: "summarize"
+        type: choice
+        options:
+          - summarize
+          - suggest-tests
+permissions:
+  contents: read
+jobs:
+  ai-task:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Ollama
+        run: |
+          curl -fsSL https://ollama.com/install.sh -o /tmp/install.sh
+          sh /tmp/install.sh
+          ollama serve > /tmp/ollama.log 2>&1 &
+      - name: Wait for server
+        run: |
+          for i in $(seq 1 40); do
+            if curl -fsS http://127.0.0.1:11434/api/tags > /dev/null; then exit 0; fi
+            sleep 2
+          done
+          exit 1
+      - name: Pull small model
+        run: ollama pull qwen2.5:0.5b
+      - name: Execute read-only task
+        env:
+          TASK: ${{ inputs.task }}
+        run: python scripts/master_ai_task_test.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: master-ai-task-result
+          path: out/master_ai_result.json
+          retention-days: 7
