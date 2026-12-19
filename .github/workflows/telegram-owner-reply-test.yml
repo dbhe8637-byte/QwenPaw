@@ -1,0 +1,34 @@
+name: Telegram Owner Reply TEST
+on:
+  workflow_dispatch:
+  push:
+    branches: [experiment/free-ollama-actions]
+    paths: [.github/workflows/telegram-owner-reply-test.yml]
+permissions:
+  contents: read
+jobs:
+  reply:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    env:
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_OWNER_ID: ${{ secrets.TELEGRAM_OWNER_ID }}
+    steps:
+      - name: Send private connectivity reply
+        run: |
+          python - <<'PY'
+          import json, os, urllib.request, urllib.error
+          token = os.environ.get("TELEGRAM_BOT_TOKEN", "")
+          owner = os.environ.get("TELEGRAM_OWNER_ID", "")
+          assert token and owner.isdecimal(), "Missing or invalid Telegram secrets"
+          payload = json.dumps({"chat_id": int(owner), "text": "✅ MASTER AI CONTROLLER: связь с Telegram проверена. ИИ-ответы и работа с файлами пока настраиваются."}).encode()
+          request = urllib.request.Request("https://api.telegram.org/bot" + token + "/sendMessage", data=payload, headers={"Content-Type": "application/json"})
+          try:
+              with urllib.request.urlopen(request, timeout=15) as response:
+                  data = json.load(response)
+          except urllib.error.HTTPError as error:
+              print("Telegram rejected sendMessage, HTTP", error.code)
+              raise SystemExit(1)
+          assert data.get("ok"), "Telegram sendMessage failed"
+          print("PASS: Telegram message sent to configured owner")
+          PY
