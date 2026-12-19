@@ -1,0 +1,30 @@
+name: Telegram Routing Diagnostic
+on:
+  workflow_dispatch:
+  push:
+    branches: [experiment/free-ollama-actions]
+    paths: [.github/workflows/telegram-routing-diagnostic.yml]
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    env:
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+    steps:
+      - name: Inspect webhook safely (read-only)
+        run: |
+          python - <<'PY'
+          import json, os, urllib.request
+          token = os.environ.get("TELEGRAM_BOT_TOKEN", "")
+          assert token, "Bot token secret is missing"
+          with urllib.request.urlopen("https://api.telegram.org/bot" + token + "/getWebhookInfo", timeout=15) as response:
+              data = json.load(response)
+          assert data.get("ok"), "Telegram API error"
+          info = data["result"]
+          print("Webhook configured:", bool(info.get("url")))
+          print("Pending updates:", info.get("pending_update_count", 0))
+          print("Webhook uses custom certificate:", bool(info.get("has_custom_certificate", False)))
+          print("No webhook settings were changed.")
+          PY
