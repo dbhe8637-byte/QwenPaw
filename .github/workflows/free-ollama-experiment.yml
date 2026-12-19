@@ -1,0 +1,37 @@
+name: Free Ollama Experiment
+on:
+  workflow_dispatch:
+  push:
+    branches: [experiment/free-ollama-actions]
+    paths: [.github/workflows/free-ollama-experiment.yml]
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - name: Install Ollama
+        run: |
+          curl -fsSL https://ollama.com/install.sh -o /tmp/install.sh
+          sh /tmp/install.sh
+          ollama serve > /tmp/ollama.log 2>&1 &
+      - name: Wait for server
+        run: |
+          for i in $(seq 1 40); do
+            curl -fsS http://127.0.0.1:11434/api/tags && exit 0
+            sleep 2
+          done
+          exit 1
+      - name: Run small model
+        run: |
+          ollama pull qwen2.5:0.5b
+          python - <<'PY'
+          import json, urllib.request
+          body=json.dumps({"model":"qwen2.5:0.5b","messages":[{"role":"user","content":"Reply READY only."}],"stream":False,"options":{"num_predict":16}}).encode()
+          req=urllib.request.Request("http://127.0.0.1:11434/api/chat",data=body,headers={"Content-Type":"application/json"})
+          with urllib.request.urlopen(req,timeout=120) as response:
+              result=json.load(response)
+          print("Model response:",result.get("message",{}).get("content",""))
+          assert result.get("message",{}).get("content","").strip()
+          PY
